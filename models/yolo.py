@@ -34,7 +34,7 @@ class Detect(nn.Module):
     stride = None  # strides computed during build
     onnx_dynamic = False  # ONNX export parameter
 
-    def __init__(self, nc=80, anchors=(), ch=(), inplace=True):  # detection layer
+    def __init__(self, nc=80, anchors=(), ch=(), inplace=True, num_coords=0):  # detection layer
         super().__init__()
         self.nc = nc  # number of classes
         self.no = nc + 5  # number of outputs per anchor
@@ -46,6 +46,7 @@ class Detect(nn.Module):
         self.register_buffer('anchor_grid', a.clone().view(self.nl, 1, -1, 1, 1, 2))  # shape(nl,1,na,1,1,2)
         self.m = nn.ModuleList(nn.Conv2d(x, self.no * self.na, 1) for x in ch)  # output conv
         self.inplace = inplace  # use in-place ops (e.g. slice assignment)
+        self.num_coords = num_coords
 
     def forward(self, x):
         z = []  # inference output
@@ -62,13 +63,21 @@ class Detect(nn.Module):
                 if self.inplace:
                     y[..., 0:2] = (y[..., 0:2] * 2. - 0.5 + self.grid[i]) * self.stride[i]  # xy
                     y[..., 2:4] = (y[..., 2:4] * 2) ** 2 * self.anchor_grid[i]  # wh
+
+                    if hasattr(self, 'num_coords') and self.num_coords:
+                        y[..., -self.num_coords:] = y[..., -self.num_coords:] * 4. - 2.
+                        y[..., -self.num_coords:] *= self.anchor_grid[i].repeat((1, 1, 1, 1, self.num_coords // 2))
+                        y[..., -self.num_coords:] += (self.grid[i] * self.stride[i]).repeat((1, 1, 1, 1, self.num_coords // 2))
+
                 else:  # for YOLOv5 on AWS Inferentia https://github.com/ultralytics/yolov5/pull/2953
                     xy = (y[..., 0:2] * 2. - 0.5 + self.grid[i]) * self.stride[i]  # xy
                     wh = (y[..., 2:4] * 2) ** 2 * self.anchor_grid[i].view(1, self.na, 1, 1, 2)  # wh
                     y = torch.cat((xy, wh, y[..., 4:]), -1)
                 z.append(y.view(bs, -1, self.no))
+                # z.append(y)
 
         return x if self.training else (torch.cat(z, 1), x)
+        # return x if self.training else (z, x)
 
     @staticmethod
     def _make_grid(nx=20, ny=20):
@@ -77,7 +86,7 @@ class Detect(nn.Module):
 
 
 class Model(nn.Module):
-    def __init__(self, cfg='yolov5s.yaml', ch=3, nc=None, anchors=None):  # model, input channels, number of classes
+    def __init__(self, cfg='yolov5s.yaml', ch=3, nc=None, anchors=None, num_coords=0, autobalance=False):  # model, input channels, number of classes
         super().__init__()
         if isinstance(cfg, dict):
             self.yaml = cfg  # model dict
@@ -89,15 +98,18 @@ class Model(nn.Module):
 
         # Define model
         ch = self.yaml['ch'] = self.yaml.get('ch', ch)  # input channels
-        if nc and nc != self.yaml['nc']:
-            LOGGER.info(f"Overriding model.yaml nc={self.yaml['nc']} with nc={nc}")
-            self.yaml['nc'] = nc  # override yaml value
+        if nc + num_coords and nc + num_coords != self.yaml['nc']:
+            LOGGER.info(f"Overriding model.yaml nc={self.yaml['nc']} with nc={nc + num_coords}")
+            self.yaml['nc'] = nc + num_coords  # override yaml value
         if anchors:
             LOGGER.info(f'Overriding model.yaml anchors with anchors={anchors}')
             self.yaml['anchors'] = round(anchors)  # override yaml value
         self.model, self.save = parse_model(deepcopy(self.yaml), ch=[ch])  # model, savelist
         self.names = [str(i) for i in range(self.yaml['nc'])]  # default names
         self.inplace = self.yaml.get('inplace', True)
+        self.num_coords = num_coords
+        if autobalance:
+            self.loss_coeffs = nn.Parameter(torch.zeros(2))
         # LOGGER.info([x.shape for x in self.forward(torch.zeros(1, ch, 64, 64))])
 
         # Build strides, anchors
@@ -109,6 +121,8 @@ class Model(nn.Module):
             m.anchors /= m.stride.view(-1, 1, 1)
             check_anchor_order(m)
             self.stride = m.stride
+            m.num_coords = self.num_coords
+            m.nc = nc
             self._initialize_biases()  # only run once
             # LOGGER.info('Strides: %s' % m.stride.tolist())
 
@@ -117,23 +131,27 @@ class Model(nn.Module):
         self.info()
         LOGGER.info('')
 
-    def forward(self, x, augment=False, profile=False, visualize=False):
+    def forward(self, x, augment=False, profile=False, visualize=False, kp_flip=None,
+                scales=[0.5, 1, 2], flips=[None, 3, None]):
         if augment:
-            return self.forward_augment(x)  # augmented inference, None
+            return self.forward_augment(x, kp_flip, s=scales, f=flips)  # augmented inference, None
         return self.forward_once(x, profile, visualize)  # single-scale inference, train
 
-    def forward_augment(self, x):
+    def forward_augment(self, x, kp_flip, s=[0.5, 1, 2], f=[None, 3, None]):
         img_size = x.shape[-2:]  # height, width
-        s = [1, 0.83, 0.67]  # scales
-        f = [None, 3, None]  # flips (2-ud, 3-lr)
+        # s = [1, 0.83, 0.67]  # scales
+        # f = [None, 3, None]  # flips (2-ud, 3-lr)
         y = []  # outputs
+        train_out = None
         for si, fi in zip(s, f):
             xi = scale_img(x.flip(fi) if fi else x, si, gs=int(self.stride.max()))
-            yi = self.forward_once(xi)[0]  # forward
+            yi, train_out_i = self.forward_once(xi)  # forward
+            if si == 1 and fi is None:
+                train_out = train_out_i
             # cv2.imwrite(f'img_{si}.jpg', 255 * xi[0].cpu().numpy().transpose((1, 2, 0))[:, :, ::-1])  # save
-            yi = self._descale_pred(yi, fi, si, img_size)
+            yi = self._descale_pred(yi, fi, si, img_size, kp_flip)
             y.append(yi)
-        return torch.cat(y, 1), None  # augmented inference, train
+        return torch.cat(y, 1), train_out  # augmented inference, train
 
     def forward_once(self, x, profile=False, visualize=False):
         y, dt = [], []  # outputs
@@ -162,14 +180,22 @@ class Model(nn.Module):
             LOGGER.info('%.1fms total' % sum(dt))
         return x
 
-    def _descale_pred(self, p, flips, scale, img_size):
+    def _descale_pred(self, p, flips, scale, img_size, kp_flip):
         # de-scale predictions following augmented inference (inverse operation)
         if self.inplace:
-            p[..., :4] /= scale  # de-scale
+            p[..., :4] /= scale  # de-scale bbox
+            if kp_flip:
+                p[..., -self.num_coords:] /= scale  # de-scale kp
             if flips == 2:
                 p[..., 1] = img_size[0] - p[..., 1]  # de-flip ud
             elif flips == 3:
                 p[..., 0] = img_size[1] - p[..., 0]  # de-flip lr
+                if kp_flip:
+                    p[..., 6:6 + self.nc - 1] = p[..., 6:6 + self.nc - 1][..., kp_flip]  # de-flip bbox conf
+                    p[..., -self.num_coords::2] = img_size[1] - p[..., -self.num_coords::2]  # de-flip kp x
+                    p[..., -self.num_coords::2] = p[..., -self.num_coords::2][..., kp_flip]  # swap lr kp (x)
+                    p[..., -self.num_coords + 1::2] = p[..., -self.num_coords + 1::2][..., kp_flip]  # swap lr kp (y)
+
         else:
             x, y, wh = p[..., 0:1] / scale, p[..., 1:2] / scale, p[..., 2:4] / scale  # de-scale
             if flips == 2:
@@ -186,7 +212,7 @@ class Model(nn.Module):
         for mi, s in zip(m.m, m.stride):  # from
             b = mi.bias.view(m.na, -1)  # conv.bias(255) to (3,85)
             b.data[:, 4] += math.log(8 / (640 / s) ** 2)  # obj (8 objects per 640 image)
-            b.data[:, 5:] += math.log(0.6 / (m.nc - 0.99)) if cf is None else torch.log(cf / cf.sum())  # cls
+            b.data[:, 5:5+m.nc] += math.log(0.6 / (m.nc - 0.99)) if cf is None else torch.log(cf / cf.sum())  # cls
             mi.bias = torch.nn.Parameter(b.view(-1), requires_grad=True)
 
     def _print_biases(self):

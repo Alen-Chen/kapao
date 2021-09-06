@@ -1,286 +1,305 @@
-<div align="center">
-<p>
-<a align="left" href="https://ultralytics.com/yolov5" target="_blank">
-<img width="850" src="https://github.com/ultralytics/yolov5/releases/download/v1.0/splash.jpg"></a>
-</p>
-<br>
-<div>
-<a href="https://github.com/ultralytics/yolov5/actions"><img src="https://github.com/ultralytics/yolov5/workflows/CI%20CPU%20testing/badge.svg" alt="CI CPU testing"></a>
-<a href="https://zenodo.org/badge/latestdoi/264818686"><img src="https://zenodo.org/badge/264818686.svg" alt="YOLOv5 Citation"></a>
-<br>  
-<a href="https://colab.research.google.com/github/ultralytics/yolov5/blob/master/tutorial.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"></a>
-<a href="https://www.kaggle.com/ultralytics/yolov5"><img src="https://kaggle.com/static/images/open-in-kaggle.svg" alt="Open In Kaggle"></a>
-<a href="https://hub.docker.com/r/ultralytics/yolov5"><img src="https://img.shields.io/docker/pulls/ultralytics/yolov5?logo=docker" alt="Docker Pulls"></a>
-</div>
-  <br>
-  <div align="center">
-    <a href="https://github.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-github.png" width="2%"/>
-    </a>
-    <img width="2%" />
-    <a href="https://www.linkedin.com/company/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-linkedin.png" width="2%"/>
-    </a>
-    <img width="2%" />
-    <a href="https://twitter.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-twitter.png" width="2%"/>
-    </a>
-    <img width="2%" />
-    <a href="https://youtube.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-youtube.png" width="2%"/>
-    </a>
-    <img width="2%" />
-    <a href="https://www.facebook.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-facebook.png" width="2%"/>
-    </a>
-    <img width="2%" />
-    <a href="https://www.instagram.com/ultralytics/">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-instagram.png" width="2%"/>
-    </a>
-</div>
+# KAPAO (Keypoints and Poses as Objects)
 
-<br>
-<p>
-YOLOv5 🚀 is a family of object detection architectures and models pretrained on the COCO dataset, and represents <a href="https://ultralytics.com">Ultralytics</a>
- open-source research into future vision AI methods, incorporating lessons learned and best practices evolved over thousands of hours of research and development.
-</p>
+[Accepted to ECCV 2022](https://arxiv.org/abs/2111.08557)
 
-<!-- 
-<a align="center" href="https://ultralytics.com/yolov5" target="_blank">
-<img width="800" src="https://github.com/ultralytics/yolov5/releases/download/v1.0/banner-api.png"></a>
--->
+KAPAO is an efficient single-stage multi-person human pose estimation method that models 
+**k**eypoints **a**nd **p**oses **a**s **o**bjects within a dense anchor-based detection framework.
+KAPAO simultaneously detects _pose objects_ and _keypoint objects_ and fuses the detections to predict human poses:
 
-</div>
+![alt text](./res/kapao_inference.gif)
 
-## <div align="center">Documentation</div>
+When not using test-time augmentation (TTA), KAPAO is much faster and more accurate than 
+previous single-stage methods like 
+[DEKR](https://github.com/HRNet/DEKR), 
+[HigherHRNet](https://github.com/HRNet/HigherHRNet-Human-Pose-Estimation),
+[HigherHRNet + SWAHR](https://github.com/greatlog/SWAHR-HumanPose), and
+[CenterGroup](https://github.com/dvl-tum/center-group):
 
-See the [YOLOv5 Docs](https://docs.ultralytics.com) for full documentation on training, testing and deployment.
+![alt text](./res/accuracy_latency.png)
 
-## <div align="center">Quick Start Examples</div>
+This repository contains the official PyTorch implementation for the paper: <br>
+Rethinking Keypoint Representations: Modeling Keypoints and Poses as Objects for Multi-Person Human Pose Estimation.
 
-<details open>
-<summary>Install</summary>
+Our code was forked from ultralytics/yolov5 at commit [5487451](https://github.com/ultralytics/yolov5/tree/5487451).
 
-[**Python>=3.6.0**](https://www.python.org/) is required with all
-[requirements.txt](https://github.com/ultralytics/yolov5/blob/master/requirements.txt) installed including
-[**PyTorch>=1.7**](https://pytorch.org/get-started/locally/):
-<!-- $ sudo apt update && apt install -y libgl1-mesa-glx libsm6 libxext6 libxrender-dev -->
+### Setup
+1. If you haven't already, [install Anaconda or Miniconda](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html).
+2. Create a new conda environment with Python 3.6: `$ conda create -n kapao python=3.6`.
+3. Activate the environment: `$ conda activate kapao`
+4. Clone this repo: `$ git clone https://github.com/wmcnally/kapao.git`
+5. Install the dependencies: `$ cd kapao && pip install -r requirements.txt`
+6. Download the trained models: `$ python data/scripts/download_models.py`
 
-```bash
-$ git clone https://github.com/ultralytics/yolov5
-$ cd yolov5
-$ pip install -r requirements.txt
+## Inference Demos
+
+**Note:** FPS calculations include **all processing** (i.e., including image loading, resizing, inference, plotting / tracking, etc.).
+See script arguments for inference options.
+
+---
+
+#### Static Image
+
+To generate the four images in the GIF above:
+1. `$ python demos/image.py --bbox`
+2. `$ python demos/image.py --bbox --pose --face --no-kp-dets`
+3. `$ python demos/image.py --bbox --pose --face --no-kp-dets --kp-bbox`
+4. `$ python demos/image.py --pose --face`
+
+#### Shuffling Video
+KAPAO runs fastest on low resolution video with few people in the frame. This demo runs KAPAO-S on a single-person 480p dance video using an input size of 1024. 
+The inference speed is **~9.5 FPS** on our CPU, and **~60 FPS** on our TITAN Xp.
+
+**CPU inference:**<br>
+![alt text](./res/yBZ0Y2t0ceo_480p_kapao_s_coco_cpu.gif)<br>
+
+To display the results in real-time: <br> 
+`$ python demos/video.py --face --display`
+
+To create the GIF above:<br>
+`$ python demos/video.py --face --device cpu --gif`
+
+**CPU specs:**<br>
+Intel Core i7-8700K<br>
+16GB DDR4 3000MHz<br>
+Samsung 970 Pro M.2 NVMe SSD<br>
+
+---
+
+#### Flash Mob Video
+This demo runs KAPAO-S on a 720p flash mob video using an input size of 1280.
+
+**GPU inference:**<br>
+![alt text](./res/2DiQUX11YaY_720p_kapao_s_coco_gpu.gif)<br>
+
+To display the results in real-time: <br> 
+`$ python demos/video.py --yt-id 2DiQUX11YaY --tag 136 --imgsz 1280 --color 255 0 255 --start 188 --end 196 --display`
+
+To create the GIF above:<br>
+`$ python demos/video.py --yt-id 2DiQUX11YaY --tag 136 --imgsz 1280 --color 255 0 255 --start 188 --end 196 --gif`
+
+---
+
+#### Red Light Green Light
+This demo runs KAPAO-L on a 480p clip from the TV show _Squid Game_ using an input size of 1024.
+The plotted poses constitute keypoint objects only.
+
+**GPU inference:**<br>
+![alt text](./res/nrchfeybHmw_480p_kapao_l_coco_gpu.gif)<br>
+
+To display the results in real-time:<br>
+`$ python demos/video.py --yt-id nrchfeybHmw --imgsz 1024 --weights kapao_l_coco.pt --conf-thres-kp 0.01 --kp-obj --face --start 56 --end 72 --display`
+
+To create the GIF above:<br>
+`$ python demos/video.py --yt-id nrchfeybHmw --imgsz 1024 --weights kapao_l_coco.pt --conf-thres-kp 0.01 --kp-obj --face --start 56 --end 72 --gif`
+
+---
+
+#### Squash Video
+This demo runs KAPAO-S on a 1080p slow motion squash video. It uses a simple player tracking algorithm based on the frame-to-frame pose differences.
+
+**GPU inference:**<br>
+![alt text](./res/squash_inference_kapao_s_coco.gif)<br>
+
+To display the inference results in real-time: <br> 
+`$ python demos/squash.py --display --fps`
+
+To create the GIF above:<br>
+`$ python demos/squash.py --start 42 --end 50 --gif --fps`
+
+---
+
+#### Depth Video
+Pose objects generalize well and can even be detected in depth video. 
+Here KAPAO-S was run on a depth video from a [fencing action recognition dataset](https://ieeexplore.ieee.org/abstract/document/8076041?casa_token=Zvm7dLIr1rYAAAAA:KrqtVl3NXrJZn05Eb4KGMio-18VPHc3uyDJZSiNJyI7f7oHQ5V2iwB7bK4mCJCmN83NrRl4P). 
+
+![alt text](./res/2016-01-04_21-33-35_Depth_kapao_s_coco_gpu.gif)<br>
+
+The depth video above can be downloaded directly from [here](https://drive.google.com/file/d/1n4so5WN6snyCYxeUk4xX1glADqQuitXP/view?usp=sharing).
+To create the GIF above:<br>
+`$ python demos/video.py -p 2016-01-04_21-33-35_Depth.avi --face --start 0 --end -1 --gif --gif-size 480 360`
+
+---
+
+#### Web Demo
+A web demo was integrated to [Huggingface Spaces](https://huggingface.co/spaces) with [Gradio](https://github.com/gradio-app/gradio) (credit to [@AK391](https://github.com/AK391)). 
+It uses KAPAO-S to run CPU inference on short video clips.
+
+
+## COCO Experiments
+Download the COCO dataset:  `$ sh data/scripts/get_coco_kp.sh`
+
+### Validation (without TTA)
+- KAPAO-S (63.0 AP): `$ python val.py --rect`
+- KAPAO-M (68.5 AP): `$ python val.py --rect --weights kapao_m_coco.pt`
+- KAPAO-L (70.6 AP): `$ python val.py --rect --weights kapao_l_coco.pt`
+
+### Validation (with TTA)
+- KAPAO-S (64.3 AP): `$ python val.py --scales 0.8 1 1.2 --flips -1 3 -1`
+- KAPAO-M (69.6 AP): `$ python val.py --weights kapao_m_coco.pt \ `<br>
+`--scales 0.8 1 1.2 --flips -1 3 -1` 
+- KAPAO-L (71.6 AP): `$ python val.py --weights kapao_l_coco.pt \ `<br>
+`--scales 0.8 1 1.2 --flips -1 3 -1` 
+
+### Testing
+- KAPAO-S (63.8 AP): `$ python val.py --scales 0.8 1 1.2 --flips -1 3 -1 --task test` 
+- KAPAO-M (68.8 AP): `$ python val.py --weights kapao_m_coco.pt \ `<br>
+`--scales 0.8 1 1.2 --flips -1 3 -1 --task test` 
+- KAPAO-L (70.3 AP): `$ python val.py --weights kapao_l_coco.pt \ `<br>
+`--scales 0.8 1 1.2 --flips -1 3 -1 --task test` 
+
+
+### Training
+The following commands were used to train the KAPAO models on 4 V100s with 32GB memory each.
+
+KAPAO-S:
+```
+python -m torch.distributed.launch --nproc_per_node 4 train.py \
+--img 1280 \
+--batch 128 \
+--epochs 500 \
+--data data/coco-kp.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5s6.pt \
+--project runs/s_e500 \
+--name train \
+--workers 128
 ```
 
-</details>
-
-<details open>
-<summary>Inference</summary>
-
-Inference with YOLOv5 and [PyTorch Hub](https://github.com/ultralytics/yolov5/issues/36). Models automatically download
-from the [latest YOLOv5 release](https://github.com/ultralytics/yolov5/releases).
-
-```python
-import torch
-
-# Model
-model = torch.hub.load('ultralytics/yolov5', 'yolov5s')  # or yolov5m, yolov5l, yolov5x, custom
-
-# Images
-img = 'https://ultralytics.com/images/zidane.jpg'  # or file, Path, PIL, OpenCV, numpy, list
-
-# Inference
-results = model(img)
-
-# Results
-results.print()  # or .show(), .save(), .crop(), .pandas(), etc.
+KAPAO-M:
+```
+python train.py \
+--img 1280 \
+--batch 72 \
+--epochs 500 \
+--data data/coco-kp.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5m6.pt \
+--project runs/m_e500 \
+--name train \
+--workers 128
 ```
 
-</details>
-
-
-
-<details>
-<summary>Inference with detect.py</summary>
-
-`detect.py` runs inference on a variety of sources, downloading models automatically from
-the [latest YOLOv5 release](https://github.com/ultralytics/yolov5/releases) and saving results to `runs/detect`.
-
-```bash
-$ python detect.py --source 0  # webcam
-                            file.jpg  # image 
-                            file.mp4  # video
-                            path/  # directory
-                            path/*.jpg  # glob
-                            'https://youtu.be/NUsoVlDFqZg'  # YouTube
-                            'rtsp://example.com/media.mp4'  # RTSP, RTMP, HTTP stream
+KAPAO-L:
+```
+python train.py \
+--img 1280 \
+--batch 48 \
+--epochs 500 \
+--data data/coco-kp.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5l6.pt \
+--project runs/l_e500 \
+--name train \
+--workers 128
 ```
 
-</details>
+**Note:** [DDP](https://pytorch.org/tutorials/intermediate/ddp_tutorial.html) is usually recommended but we found training was less stable for KAPAO-M/L using DDP. We are investigating this issue.
 
-<details>
-<summary>Training</summary>
+## CrowdPose Experiments
+- Install the [CrowdPose API](https://github.com/Jeff-sjtu/CrowdPose/tree/master/crowdpose-api) to your conda environment: <br>
+`$ cd .. && git clone https://github.com/Jeff-sjtu/CrowdPose.git` <br>
+`$ cd CrowdPose/crowdpose-api/PythonAPI && sh install.sh && cd ../../../kapao`
+- Download the CrowdPose dataset:  `$ sh data/scripts/get_crowdpose.sh`
 
-Run commands below to reproduce results
-on [COCO](https://github.com/ultralytics/yolov5/blob/master/data/scripts/get_coco.sh) dataset (dataset auto-downloads on
-first use). Training times for YOLOv5s/m/l/x are 2/4/6/8 days on a single V100 (multi-GPU times faster). Use the
-largest `--batch-size` your GPU allows (batch sizes shown for 16 GB devices).
+### Testing
+- KAPAO-S (63.8 AP): `$ python val.py --data crowdpose.yaml \ `<br>
+`--weights kapao_s_crowdpose.pt --scales 0.8 1 1.2 --flips -1 3 -1` 
+- KAPAO-M (67.1 AP): `$ python val.py --data crowdpose.yaml \ `<br>
+`--weights kapao_m_crowdpose.pt --scales 0.8 1 1.2 --flips -1 3 -1`
+- KAPAO-L (68.9 AP): `$ python val.py --data crowdpose.yaml \ `<br>
+`--weights kapao_l_crowdpose.pt --scales 0.8 1 1.2 --flips -1 3 -1`
 
-```bash
-$ python train.py --data coco.yaml --cfg yolov5s.yaml --weights '' --batch-size 64
-                                         yolov5m                                40
-                                         yolov5l                                24
-                                         yolov5x                                16
+### Training
+The following commands were used to train the KAPAO models on 4 V100s with 32GB memory each. 
+Training was performed on the `trainval` split with no validation. 
+The test results above were generated using the last model checkpoint.
+
+KAPAO-S:
+```
+python -m torch.distributed.launch --nproc_per_node 4 train.py \
+--img 1280 \
+--batch 128 \
+--epochs 300 \
+--data data/crowdpose.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5s6.pt \
+--project runs/cp_s_e300 \
+--name train \
+--workers 128 \
+--noval
+```
+KAPAO-M:
+```
+python train.py \
+--img 1280 \
+--batch 72 \
+--epochs 300 \
+--data data/crowdpose.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5m6.pt \
+--project runs/cp_m_e300 \
+--name train \
+--workers 128 \
+--noval
+```
+KAPAO-L:
+```
+python train.py \
+--img 1280 \
+--batch 48 \
+--epochs 300 \
+--data data/crowdpose.yaml \
+--hyp data/hyps/hyp.kp-p6.yaml \
+--val-scales 1 \
+--val-flips -1 \
+--weights yolov5l6.pt \
+--project runs/cp_l_e300 \
+--name train \
+--workers 128 \
+--noval
 ```
 
-<img width="800" src="https://user-images.githubusercontent.com/26833433/90222759-949d8800-ddc1-11ea-9fa1-1c97eed2b963.png">
+## Acknowledgements
+This work was supported in part by Compute Canada, the Canada Research Chairs Program, 
+the Natural Sciences and Engineering Research Council of Canada, 
+a Microsoft Azure Grant, and an NVIDIA Hardware Grant.
 
-</details>  
+If you find this repo is helpful in your research, please cite our paper:
+```
+@article{mcnally2021kapao,
+  title={Rethinking Keypoint Representations: Modeling Keypoints and Poses as Objects for Multi-Person Human Pose Estimation},
+  author={McNally, William and Vats, Kanav and Wong, Alexander and McPhee, John},
+  journal={arXiv preprint arXiv:2111.08557},
+  year={2021}
+}
+```
+Please also consider citing our previous works:
+```
+@inproceedings{mcnally2021deepdarts,
+  title={DeepDarts: Modeling Keypoints as Objects for Automatic Scorekeeping in Darts using a Single Camera},
+  author={McNally, William and Walters, Pascale and Vats, Kanav and Wong, Alexander and McPhee, John},
+  booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  pages={4547--4556},
+  year={2021}
+}
 
-<details open>
-<summary>Tutorials</summary>
-
-* [Train Custom Data](https://github.com/ultralytics/yolov5/wiki/Train-Custom-Data)&nbsp; 🚀 RECOMMENDED
-* [Tips for Best Training Results](https://github.com/ultralytics/yolov5/wiki/Tips-for-Best-Training-Results)&nbsp; ☘️
-  RECOMMENDED
-* [Weights & Biases Logging](https://github.com/ultralytics/yolov5/issues/1289)&nbsp; 🌟 NEW
-* [Supervisely Ecosystem](https://github.com/ultralytics/yolov5/issues/2518)&nbsp; 🌟 NEW
-* [Multi-GPU Training](https://github.com/ultralytics/yolov5/issues/475)
-* [PyTorch Hub](https://github.com/ultralytics/yolov5/issues/36)&nbsp; ⭐ NEW
-* [TorchScript, ONNX, CoreML Export](https://github.com/ultralytics/yolov5/issues/251) 🚀
-* [Test-Time Augmentation (TTA)](https://github.com/ultralytics/yolov5/issues/303)
-* [Model Ensembling](https://github.com/ultralytics/yolov5/issues/318)
-* [Model Pruning/Sparsity](https://github.com/ultralytics/yolov5/issues/304)
-* [Hyperparameter Evolution](https://github.com/ultralytics/yolov5/issues/607)
-* [Transfer Learning with Frozen Layers](https://github.com/ultralytics/yolov5/issues/1314)&nbsp; ⭐ NEW
-* [TensorRT Deployment](https://github.com/wang-xinyu/tensorrtx)
-
-</details>
-
-## <div align="center">Environments and Integrations</div>
-
-Get started in seconds with our verified environments and integrations,
-including [Weights & Biases](https://wandb.ai/site?utm_campaign=repo_yolo_readme) for automatic YOLOv5 experiment
-logging. Click each icon below for details.
-
-<div align="center">
-    <a href="https://colab.research.google.com/github/ultralytics/yolov5/blob/master/tutorial.ipynb">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-colab-small.png" width="15%"/>
-    </a>
-    <a href="https://www.kaggle.com/ultralytics/yolov5">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-kaggle-small.png" width="15%"/>
-    </a>
-    <a href="https://hub.docker.com/r/ultralytics/yolov5">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-docker-small.png" width="15%"/>
-    </a>
-    <a href="https://github.com/ultralytics/yolov5/wiki/AWS-Quickstart">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-aws-small.png" width="15%"/>
-    </a>
-    <a href="https://github.com/ultralytics/yolov5/wiki/GCP-Quickstart">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-gcp-small.png" width="15%"/>
-    </a>
-    <a href="https://wandb.ai/site?utm_campaign=repo_yolo_readme">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-wb-small.png" width="15%"/>
-    </a>
-</div>  
-
-## <div align="center">Compete and Win</div>
-
-We are super excited about our first-ever Ultralytics YOLOv5 🚀 EXPORT Competition with **$10,000** in cash prizes!
-
-<p align="center">
-  <a href="https://github.com/ultralytics/yolov5/discussions/3213">
-  <img width="850" src="https://github.com/ultralytics/yolov5/releases/download/v1.0/banner-export-competition.png"></a>
-</p>
-
-## <div align="center">Why YOLOv5</div>
-
-<p align="center"><img width="800" src="https://user-images.githubusercontent.com/26833433/114313216-f0a5e100-9af5-11eb-8445-c682b60da2e3.png"></p>
-<details>
-  <summary>YOLOv5-P5 640 Figure (click to expand)</summary>
-
-<p align="center"><img width="800" src="https://user-images.githubusercontent.com/26833433/114313219-f1d70e00-9af5-11eb-9973-52b1f98d321a.png"></p>
-</details>
-<details>
-  <summary>Figure Notes (click to expand)</summary>
-
-* GPU Speed measures end-to-end time per image averaged over 5000 COCO val2017 images using a V100 GPU with batch size
-  32, and includes image preprocessing, PyTorch FP16 inference, postprocessing and NMS.
-* EfficientDet data from [google/automl](https://github.com/google/automl) at batch size 8.
-* **Reproduce** by
-  `python val.py --task study --data coco.yaml --iou 0.7 --weights yolov5s6.pt yolov5m6.pt yolov5l6.pt yolov5x6.pt`
-
-</details>
-
-### Pretrained Checkpoints
-
-[assets]: https://github.com/ultralytics/yolov5/releases
-
-|Model |size<br><sup>(pixels) |mAP<sup>val<br>0.5:0.95 |mAP<sup>test<br>0.5:0.95 |mAP<sup>val<br>0.5 |Speed<br><sup>V100 (ms) | |params<br><sup>(M) |FLOPs<br><sup>640 (B)
-|---                    |---  |---      |---      |---      |---     |---|---   |---
-|[YOLOv5s][assets]      |640  |36.7     |36.7     |55.4     |**2.0** |   |7.3   |17.0
-|[YOLOv5m][assets]      |640  |44.5     |44.5     |63.1     |2.7     |   |21.4  |51.3
-|[YOLOv5l][assets]      |640  |48.2     |48.2     |66.9     |3.8     |   |47.0  |115.4
-|[YOLOv5x][assets]      |640  |**50.4** |**50.4** |**68.8** |6.1     |   |87.7  |218.8
-|                       |     |         |         |         |        |   |      |
-|[YOLOv5s6][assets]     |1280 |43.3     |43.3     |61.9     |**4.3** |   |12.7  |17.4
-|[YOLOv5m6][assets]     |1280 |50.5     |50.5     |68.7     |8.4     |   |35.9  |52.4
-|[YOLOv5l6][assets]     |1280 |53.4     |53.4     |71.1     |12.3    |   |77.2  |117.7
-|[YOLOv5x6][assets]     |1280 |**54.4** |**54.4** |**72.0** |22.4    |   |141.8 |222.9
-|                       |     |         |         |         |        |   |      |
-|[YOLOv5x6][assets] TTA |1280 |**55.0** |**55.0** |**72.0** |70.8    |   |-     |-
-
-<details>
-  <summary>Table Notes (click to expand)</summary>
-
-* AP<sup>test</sup> denotes COCO [test-dev2017](http://cocodataset.org/#upload) server results, all other AP results
-  denote val2017 accuracy.
-* AP values are for single-model single-scale unless otherwise noted. **Reproduce mAP**
-  by `python val.py --data coco.yaml --img 640 --conf 0.001 --iou 0.65`
-* Speed<sub>GPU</sub> averaged over 5000 COCO val2017 images using a
-  GCP [n1-standard-16](https://cloud.google.com/compute/docs/machine-types#n1_standard_machine_types) V100 instance, and
-  includes FP16 inference, postprocessing and NMS. **Reproduce speed**
-  by `python val.py --data coco.yaml --img 640 --conf 0.25 --iou 0.45 --half`
-* All checkpoints are trained to 300 epochs with default settings and hyperparameters (no autoaugmentation).
-* Test Time Augmentation ([TTA](https://github.com/ultralytics/yolov5/issues/303)) includes reflection and scale
-  augmentation. **Reproduce TTA** by `python val.py --data coco.yaml --img 1536 --iou 0.7 --augment`
-
-</details>
-
-## <div align="center">Contribute</div>
-
-We love your input! We want to make contributing to YOLOv5 as easy and transparent as possible. Please see
-our [Contributing Guide](CONTRIBUTING.md) to get started.
-
-## <div align="center">Contact</div>
-
-For issues running YOLOv5 please visit [GitHub Issues](https://github.com/ultralytics/yolov5/issues). For business or
-professional support requests please visit [https://ultralytics.com/contact](https://ultralytics.com/contact).
-
-<br>
-
-<div align="center">
-    <a href="https://github.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-github.png" width="3%"/>
-    </a>
-    <img width="3%" />
-    <a href="https://www.linkedin.com/company/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-linkedin.png" width="3%"/>
-    </a>
-    <img width="3%" />
-    <a href="https://twitter.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-twitter.png" width="3%"/>
-    </a>
-    <img width="3%" />
-    <a href="https://youtube.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-youtube.png" width="3%"/>
-    </a>
-    <img width="3%" />
-    <a href="https://www.facebook.com/ultralytics">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-facebook.png" width="3%"/>
-    </a>
-    <img width="3%" />
-    <a href="https://www.instagram.com/ultralytics/">
-        <img src="https://github.com/ultralytics/yolov5/releases/download/v1.0/logo-social-instagram.png" width="3%"/>
-    </a>
-</div>
+@article{mcnally2021evopose2d,
+  title={EvoPose2D: Pushing the Boundaries of 2D Human Pose Estimation Using Accelerated Neuroevolution With Weight Transfer},
+  author={McNally, William and Vats, Kanav and Wong, Alexander and McPhee, John},
+  journal={IEEE Access},
+  volume={9},
+  pages={139403--139414},
+  year={2021},
+  publisher={IEEE}
+}
+```
